@@ -1,0 +1,20 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Model caches & local artifacts
+.cache/
+*.pth
+*.pt
+*.safetensors
+*.h5
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
