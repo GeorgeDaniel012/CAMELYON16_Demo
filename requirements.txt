@@ -1,0 +1,15 @@
+# PyTorch (install with CUDA wheel on Windows/NVIDIA GPU:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+# )
+torch>=2.2.0
+torchvision>=0.17.0
+timm>=1.0.0
+huggingface_hub>=0.23.0
+safetensors>=0.4.0
+
+# Demo UI & Image Processing
+streamlit>=1.35.0
+opencv-python-headless>=4.9.0
+Pillow>=10.3.0
+numpy>=1.26.0
+matplotlib>=3.8.0
