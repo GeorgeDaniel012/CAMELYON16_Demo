@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict
 
+from matplotlib import pyplot as plt
 import streamlit as st
 from PIL import Image
 
@@ -56,6 +57,21 @@ def get_available_samples() -> Dict[str, Path]:
             if p.name not in SAMPLE_DESCRIPTIONS:
                 samples[p.name] = p
     return samples
+
+
+def plot_prob_histogram(patch_probs: list[float], threshold: float):
+    fig, ax = plt.subplots(figsize=(5.5, 2.6), dpi=120)
+    ax.hist(patch_probs, bins=20, range=(0, 1), color="#3b82f6", alpha=0.82, edgecolor="white")
+    ax.axvline(threshold, color="#ef4444", linestyle="--", linewidth=1.8, label=f"Threshold ({threshold:.2f})")
+    ax.set_xlabel("Patch Metastasis Probability")
+    ax.set_ylabel("Patch Count")
+    ax.set_title("Patch-Level Probability Distribution", fontsize=10, fontweight="bold")
+    ax.set_xlim(0, 1)
+    ax.legend(frameon=False, fontsize=8)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    return fig
 
 
 def main():
@@ -158,6 +174,41 @@ def main():
     st.caption(
         "Heatmap scale: 🟦 **0% (Normal)** → 🟩 **~40%** → 🟨 **~65%** → 🟥 **100% (High Metastasis Probability)**"
     )
+
+        # Detailed Breakdown: Top Suspicious Patches + Histogram
+    if result.mode == "sliding_window":
+        st.subheader("4. Patch-Level Evidence & Distribution")
+        d1, d2 = st.columns([1.15, 1.0])
+
+        with d1:
+            st.markdown("**Top Suspicious Regions (96×96 px)**")
+            if result.top_patches:
+                pcols = st.columns(len(result.top_patches))
+                for idx, (pcol, patch) in enumerate(zip(pcols, result.top_patches), start=1):
+                    with pcol:
+                        st.image(
+                            patch.image,
+                            caption=f"#{idx}: {patch.probability * 100:.1f}% @ ({patch.x}, {patch.y})",
+                            width="stretch",
+                        )
+            else:
+                st.write("No patches evaluated.")
+
+        with d2:
+            fig = plot_prob_histogram(result.patch_probs, 0.6)
+            st.pyplot(fig, width="stretch")
+            plt.close(fig)
+
+    # Educational Expander linking directly to the JAMA 2017 paper
+    with st.expander("📄 How this maps to the JAMA 2017 CAMELYON16 Study"):
+        st.markdown(
+            """
+            1. **Dataset (CAMELYON16 → PatchCamelyon):** The original JAMA 2017 study evaluated 32 deep learning algorithms on 129 Whole Slide Images (WSIs) of sentinel lymph nodes. **PatchCamelyon (PCam)** is the official benchmark of 327,680 H&E patches (96×96 px) extracted directly from CAMELYON16.
+            2. **Stage 1 — Tissue Masking:** White glass-slide background is filtered using HSV saturation + luminance thresholding to focus compute strictly on lymph node tissue.
+            3. **Stage 2 — Patch CNN Classification:** A ResNet trained on PCam (TIA Toolbox) evaluates overlapping 96×96 patches and outputs a metastasis probability $P(\\text{tumor} \\mid \\text{patch}) \\in [0, 1]$, assembled into a spatial probability heatmap.
+            4. **Stage 3 — Region/Slide Aggregation:** Following the CAMELYON16 winning strategy (Wang et al. / DIDSR), patch probabilities are aggregated into slide-level indicators (peak probability, suspicious tissue area %, and patch distribution) to flag metastatic foci.
+            """
+        )
 
 
 if __name__ == "__main__":
