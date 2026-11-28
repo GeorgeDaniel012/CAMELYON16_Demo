@@ -82,14 +82,49 @@ def main():
         "([PubMed 29234806](https://pubmed.ncbi.nlm.nih.gov/29234806/))."
     )
 
-    st.subheader("0. Configuration")
+    # Sidebar Controls
+    with st.sidebar:
+        st.header("⚙️ Configuration")
 
-    model_key = st.selectbox(
-        "Pretrained CNN Model (PCam)",
-        options=list(AVAILABLE_MODELS.keys()),
-        index=0,
-        help="TIA Toolbox CNNs pretrained on PatchCamelyon (96×96 patches derived from CAMELYON16).",
-    )
+        model_key = st.selectbox(
+            "Pretrained CNN Model (PCam)",
+            options=list(AVAILABLE_MODELS.keys()),
+            index=0,
+            help="TIA Toolbox CNNs pretrained on PatchCamelyon (96×96 patches derived from CAMELYON16).",
+        )
+
+        st.divider()
+        st.subheader("Pipeline Parameters")
+        threshold = st.slider(
+            "Decision Threshold",
+            min_value=0.10,
+            max_value=0.95,
+            value=0.50,
+            step=0.05,
+            help="Minimum probability required to classify a patch/region as suspicious for metastasis.",
+        )
+        stride = st.select_slider(
+            "Sliding-Window Stride (px)",
+            options=[24, 32, 48, 96],
+            value=48,
+            help="Smaller stride = denser overlap and smoother heatmap (slightly slower).",
+        )
+        use_tissue_mask = st.checkbox(
+            "Enable Tissue Mask (Filter White Background)",
+            value=True,
+            help="Step 1 of CAMELYON16 pipeline: skip empty glass-slide background before CNN inference.",
+        )
+        heatmap_alpha = st.slider(
+            "Heatmap Overlay Opacity",
+            min_value=0.15,
+            max_value=0.85,
+            value=0.50,
+            step=0.05,
+        )
+
+        st.divider()
+        device_str = get_device().upper()
+        st.markdown(f"**Compute Device:** `{device_str}`")
 
     # Input Selection
     st.subheader("1. Select or Upload Histopathology Image (H&E)")
@@ -137,14 +172,27 @@ def main():
             transform=transform,
             device=device,
             patch_size=96,
-            stride=48,
-            threshold=0.6,
-            heatmap_alpha=0.5,
-            use_tissue_mask=True,
+            stride=stride,
+            threshold=threshold,
+            heatmap_alpha=heatmap_alpha,
+            use_tissue_mask=use_tissue_mask,
         )
 
     # Verdict Banner & Metrics
     st.subheader("2. Diagnostic Summary (Slide / Region Level)")
+    if result.is_positive:
+        st.error(
+            f"**Verdict: {result.verdict}** — Peak metastasis probability **{result.max_prob * 100:.1f}%** "
+            f"(threshold: {threshold * 100:.0f}%)",
+            icon="🚨",
+        )
+    else:
+        st.success(
+            f"**Verdict: {result.verdict}** — Peak metastasis probability **{result.max_prob * 100:.1f}%** "
+            f"(threshold: {threshold * 100:.0f}%)",
+            icon="✅",
+        )
+
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Peak Probability", f"{result.max_prob * 100:.1f}%")
     m2.metric("Mean Tissue Prob.", f"{result.mean_tissue_prob * 100:.1f}%")
@@ -158,7 +206,7 @@ def main():
 
     # 4-Stage Pipeline Visualization
     st.subheader("3. Pipeline Visualization (Original → Tissue Mask → Heatmap → Overlay)")
-    st.caption(f"Input: **{image_label}** ({selected_image.width}×{selected_image.height} px)")
+    st.caption(f"Input: **{image_label}** ({selected_image.width}×{selected_image.height} px) | Mode: `{result.mode}`")
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
@@ -175,7 +223,7 @@ def main():
         "Heatmap scale: 🟦 **0% (Normal)** → 🟩 **~40%** → 🟨 **~65%** → 🟥 **100% (High Metastasis Probability)**"
     )
 
-        # Detailed Breakdown: Top Suspicious Patches + Histogram
+    # Detailed Breakdown: Top Suspicious Patches + Histogram
     if result.mode == "sliding_window":
         st.subheader("4. Patch-Level Evidence & Distribution")
         d1, d2 = st.columns([1.15, 1.0])
@@ -195,7 +243,7 @@ def main():
                 st.write("No patches evaluated.")
 
         with d2:
-            fig = plot_prob_histogram(result.patch_probs, 0.6)
+            fig = plot_prob_histogram(result.patch_probs, threshold)
             st.pyplot(fig, width="stretch")
             plt.close(fig)
 
