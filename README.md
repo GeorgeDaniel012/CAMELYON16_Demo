@@ -21,7 +21,8 @@ CAMELYON16_Demo/
 ├── app.py              # Streamlit interactive web interface
 ├── inference.py        # Tissue mask, sliding-window GPU inference & heatmap generation
 ├── requirements.txt    # Python dependencies
-├── samples/            # Real PatchCamelyon (PCam) test patches & composite regions
+├── samples/            # Real PatchCamelyon (PCam) test patches & H&E micrographs
+├── docs/               # Course presentation slides (Presentation_ACI.pptx)
 └── README.md
 ```
 
@@ -55,3 +56,7 @@ The first run automatically downloads the selected pretrained weights from Huggi
 - **Pipeline Visualization:** Inspect all 4 stages side-by-side: *Original Image → Tissue Mask → Probability Heatmap → Overlay*.
 - **Interactive Controls:** Adjust the **probability threshold**, **sliding-window stride (overlap)**, and **heatmap opacity** live.
 - **Region-Level Metrics & Top Suspects:** View peak metastasis probability, percentage of positive tissue area, patch counts, inference latency, and the top-3 highest-scoring patches.
+
+## Presentation
+
+The course presentation covering the JAMA 2017 CAMELYON16 study and this tech-demo is available in [`docs/Presentation_ACI.pptx`](docs/Presentation_ACI.pptx).
